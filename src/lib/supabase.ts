@@ -74,22 +74,11 @@ export async function deleteArticle(id: string): Promise<boolean> {
   return true;
 }
 
-// Fetch categories
-export async function fetchCategories(): Promise<Category[]> {
-  if (!isConfigured) return [];
-  const { data, error } = await supabase
-    .from('categories')
-    .select('*')
-    .order('name');
-  if (error) { console.error('Error fetching categories:', error); return []; }
-  return data || [];
-}
-
 // Upload image to Supabase Storage
 export async function uploadImage(file: File): Promise<string | null> {
   if (!isConfigured) return null;
-  const ext = file.name.split('.').pop();
-  const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
+  const fileExt = file.name.split('.').pop();
+  const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`;
   const filePath = `articles/${fileName}`;
 
   const { error } = await supabase.storage
@@ -102,5 +91,16 @@ export async function uploadImage(file: File): Promise<string | null> {
   }
 
   const { data } = supabase.storage.from('images').getPublicUrl(filePath);
-  return data.publicUrl;
+  return data?.publicUrl || null;
+}
+
+// Fetch categories
+export async function fetchCategories(): Promise<Category[]> {
+  if (!isConfigured) return [];
+  const { data, error } = await supabase
+    .from('categories')
+    .select('*')
+    .order('name');
+  if (error) { console.error('Error fetching categories:', error); return []; }
+  return data || [];
 }

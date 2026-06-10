@@ -148,7 +148,7 @@ export default function ArticleView() {
       <div className="glass-card rounded-2xl p-5 sm:p-7">
         <div className="prose prose-invert max-w-none space-y-4">
           {paragraphs.map((p, i) => (
-            <p key={i} className="text-sm sm:text-base text-navy-100 leading-8">
+            <p key={i} className="text-sm sm:text-base text-navy-400 leading-8">
               {p}
             </p>
           ))}

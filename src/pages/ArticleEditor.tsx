@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Save, Eye, Calendar, ImagePlus, X, Upload } from 'lucide-react';
+import { ArrowRight, Save, Eye, Calendar, ImagePlus, X, Link as LinkIcon, Upload } from 'lucide-react';
 import { useArticles } from '../hooks/useArticles';
 import { uploadImage } from '../lib/supabase';
 
@@ -9,16 +9,18 @@ export default function ArticleEditor() {
   const navigate = useNavigate();
   const { articles, categories, addArticle, editArticle } = useArticles();
   const isEditing = !!id;
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState<'draft' | 'published' | 'scheduled'>('draft');
   const [coverImage, setCoverImage] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [imageUrl, setImageUrl] = useState('');
+  const [showUrlInput, setShowUrlInput] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [dragActive, setDragActive] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadError, setUploadError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (isEditing) {
@@ -33,49 +35,65 @@ export default function ArticleEditor() {
     }
   }, [id, articles, isEditing]);
 
-  const handleImageUpload = async (file: File) => {
-    if (!file.type.startsWith('image/')) return;
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file
+    if (!file.type.startsWith('image/')) {
+      setUploadError('يرجى اختيار ملف صورة فقط');
+      return;
+    }
     if (file.size > 5 * 1024 * 1024) {
-      alert('حجم الصورة يجب أن يكون أقل من 5 ميجابايت');
+      setUploadError('حجم الصورة يجب أن يكون أقل من 5 ميجابايت');
       return;
     }
 
     setUploading(true);
+    setUploadError('');
+
     try {
       const url = await uploadImage(file);
       if (url) {
         setCoverImage(url);
+        setUploadError('');
       } else {
-        // Fallback: use local URL preview if Supabase storage isn't set up
-        const localUrl = URL.createObjectURL(file);
-        setCoverImage(localUrl);
+        // Fallback: convert to base64 data URI
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target?.result as string;
+          setCoverImage(dataUrl);
+          setUploadError('');
+        };
+        reader.onerror = () => {
+          setUploadError('فشل في قراءة الملف');
+        };
+        reader.readAsDataURL(file);
       }
     } catch (err) {
-      console.error('Upload error:', err);
-      // Fallback to local preview
-      const localUrl = URL.createObjectURL(file);
-      setCoverImage(localUrl);
+      // Fallback to base64
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = ev.target?.result as string;
+        setCoverImage(dataUrl);
+        setUploadError('');
+      };
+      reader.onerror = () => {
+        setUploadError('فشل في رفع الصورة');
+      };
+      reader.readAsDataURL(file);
     } finally {
       setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) handleImageUpload(file);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragActive(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) handleImageUpload(file);
-  };
-
-  const handleDrag = (e: React.DragEvent) => {
-    e.preventDefault();
-    if (e.type === 'dragenter' || e.type === 'dragover') setDragActive(true);
-    else if (e.type === 'dragleave') setDragActive(false);
+  const handleUrlSubmit = () => {
+    if (imageUrl.trim()) {
+      setCoverImage(imageUrl.trim());
+      setImageUrl('');
+      setShowUrlInput(false);
+    }
   };
 
   const handleSave = async () => {
@@ -126,68 +144,89 @@ export default function ArticleEditor() {
       </div>
 
       {/* Cover Image Upload */}
-      <div>
-        <label className="block text-sm font-semibold text-white mb-2">صورة الغلاف</label>
+      <div className="glass-card rounded-xl sm:rounded-2xl overflow-hidden">
         {coverImage ? (
-          <div className="relative rounded-2xl overflow-hidden group">
+          <div className="relative group">
             <img
               src={coverImage}
-              alt="غلاف المقال"
-              className="w-full h-48 sm:h-64 object-cover"
+              alt="صورة الغلاف"
+              className="w-full h-48 sm:h-56 object-cover"
             />
-            <div className="absolute inset-0 bg-navy-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-2 px-4 py-2 bg-navy-800/90 rounded-xl text-sm text-white hover:bg-navy-700 transition-colors"
+                className="p-2.5 rounded-xl bg-white/20 backdrop-blur text-white hover:bg-white/30 transition-colors"
+                title="تغيير الصورة"
               >
-                <Upload size={16} />
-                تغيير
+                <Upload size={18} />
               </button>
               <button
                 onClick={() => setCoverImage('')}
-                className="flex items-center gap-2 px-4 py-2 bg-red-500/20 rounded-xl text-sm text-red-400 hover:bg-red-500/30 transition-colors"
+                className="p-2.5 rounded-xl bg-red-500/40 backdrop-blur text-white hover:bg-red-500/60 transition-colors"
+                title="حذف الصورة"
               >
-                <X size={16} />
-                حذف
+                <X size={18} />
               </button>
             </div>
           </div>
         ) : (
-          <div
-            onClick={() => fileInputRef.current?.click()}
-            onDrop={handleDrop}
-            onDragEnter={handleDrag}
-            onDragOver={handleDrag}
-            onDragLeave={handleDrag}
-            className={`flex flex-col items-center justify-center gap-3 h-48 sm:h-56 glass-card rounded-2xl border-2 border-dashed cursor-pointer transition-all ${
-              dragActive
-                ? 'border-teal-500 bg-teal-500/5'
-                : 'border-navy-50 hover:border-navy-500/40 hover:bg-navy-800/30'
-            }`}
-          >
-            {uploading ? (
-              <>
-                <div className="w-10 h-10 border-3 border-teal-200 border-t-teal-500 rounded-full animate-spin" />
-                <p className="text-sm text-navy-300">جارٍ رفع الصورة...</p>
-              </>
-            ) : (
-              <>
-                <div className="w-14 h-14 rounded-2xl bg-navy-500/10 flex items-center justify-center">
-                  <ImagePlus size={24} className="text-navy-500" />
+          <div className="p-6 sm:p-8">
+            <div className="border-2 border-dashed border-navy-50 rounded-xl p-6 sm:p-8 flex flex-col items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-navy-500/10 flex items-center justify-center">
+                <ImagePlus size={28} className="text-navy-400" />
+              </div>
+              <div className="text-center">
+                <p className="text-sm font-semibold text-white mb-1">أضف صورة الغلاف</p>
+                <p className="text-[11px] text-navy-300">PNG, JPG, WebP — حد أقصى 5 ميجابايت</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                  className="flex items-center gap-1.5 px-4 py-2 accent-gradient text-white rounded-xl text-xs font-bold hover:opacity-90 transition-opacity disabled:opacity-40"
+                >
+                  <Upload size={14} />
+                  {uploading ? 'جارٍ الرفع...' : 'رفع صورة'}
+                </button>
+                <button
+                  onClick={() => setShowUrlInput(!showUrlInput)}
+                  className="flex items-center gap-1.5 px-4 py-2 glass-card text-white rounded-xl text-xs font-semibold hover:bg-navy-800/50 transition-colors"
+                >
+                  <LinkIcon size={14} />
+                  رابط صورة
+                </button>
+              </div>
+              {showUrlInput && (
+                <div className="flex items-center gap-2 w-full max-w-sm">
+                  <input
+                    type="url"
+                    placeholder="https://example.com/image.jpg"
+                    value={imageUrl}
+                    onChange={e => setImageUrl(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && handleUrlSubmit()}
+                    dir="ltr"
+                    className="flex-1 bg-navy-800/50 rounded-xl px-3 py-2 text-xs text-white border border-navy-50 focus:outline-none focus:ring-2 focus:ring-navy-500/40 placeholder-navy-200"
+                  />
+                  <button
+                    onClick={handleUrlSubmit}
+                    disabled={!imageUrl.trim()}
+                    className="px-3 py-2 accent-gradient text-white rounded-xl text-xs font-bold disabled:opacity-40"
+                  >
+                    إضافة
+                  </button>
                 </div>
-                <div className="text-center">
-                  <p className="text-sm font-semibold text-navy-300">اضغط لرفع صورة أو اسحبها هنا</p>
-                  <p className="text-[10px] text-navy-200 mt-1">PNG, JPG, WEBP — حد أقصى 5 ميجابايت</p>
-                </div>
-              </>
-            )}
+              )}
+              {uploadError && (
+                <p className="text-xs text-red-400 bg-red-500/10 px-3 py-1.5 rounded-lg">{uploadError}</p>
+              )}
+            </div>
           </div>
         )}
         <input
           ref={fileInputRef}
           type="file"
           accept="image/*"
-          onChange={handleFileChange}
+          onChange={handleFileUpload}
           className="hidden"
         />
       </div>

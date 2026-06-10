@@ -5,6 +5,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Articles from './pages/Articles';
 import ArticleEditor from './pages/ArticleEditor';
+import ArticleView from './pages/ArticleView';
 import Categories from './pages/Categories';
 import Analytics from './pages/Analytics';
 import Settings from './pages/Settings';
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/articles" element={<Articles />} />
           <Route path="/articles/new" element={<ArticleEditor />} />
+          <Route path="/articles/:id" element={<ArticleView />} />
           <Route path="/articles/:id/edit" element={<ArticleEditor />} />
           <Route path="/categories" element={<Categories />} />
           <Route path="/analytics" element={<Analytics />} />
